@@ -1,0 +1,71 @@
+# ==========================================
+# AI-Based Underwater Image Enhancement
+# ==========================================
+
+!pip install opencv-python matplotlib numpy
+
+import cv2
+import numpy as np
+import matplotlib.pyplot as plt
+
+# ---------- Load Image ----------
+def load_image(path):
+    img = cv2.imread(path)
+    if img is None:
+        raise ValueError("Image not found. Check the path.")
+    img = cv2.cvtColor(img, cv2.COLOR_BGR2RGB)
+    return img
+
+# ---------- Dehazing (Dark Channel Prior) ----------
+def dehaze(image):
+    lab = cv2.cvtColor(image, cv2.COLOR_RGB2LAB)
+    l, a, b = cv2.split(lab)
+
+    clahe = cv2.createCLAHE(clipLimit=3.0, tileGridSize=(8,8))
+    cl = clahe.apply(l)
+
+    limg = cv2.merge((cl,a,b))
+    enhanced = cv2.cvtColor(limg, cv2.COLOR_LAB2RGB)
+    return enhanced
+
+# ---------- Sharpening ----------
+def sharpen(image):
+    kernel = np.array([[0,-1,0],
+                       [-1,5,-1],
+                       [0,-1,0]])
+    return cv2.filter2D(image, -1, kernel)
+
+# ---------- Color Balance ----------
+def color_balance(img):
+    result = img.copy()
+    for i in range(3):
+        channel = result[:,:,i]
+        low, high = np.percentile(channel, (1, 99))
+        channel = np.clip(channel, low, high)
+        channel = (channel - low) / (high - low) * 255
+        result[:,:,i] = channel
+    return result.astype(np.uint8)
+
+# ---------- MAIN ----------
+image_path = "/content/ai underwater image.jpeg"   # <-- PUT YOUR IMAGE PATH HERE
+
+original = load_image(image_path)
+
+step1 = dehaze(original)
+step2 = color_balance(step1)
+final = sharpen(step2)
+
+# ---------- DISPLAY ----------
+plt.figure(figsize=(14,6))
+
+plt.subplot(1,2,1)
+plt.title("Before (Blurry / Underwater Image)")
+plt.imshow(original)
+plt.axis("off")
+
+plt.subplot(1,2,2)
+plt.title("After (Enhanced Clear Image)")
+plt.imshow(final)
+plt.axis("off")
+
+plt.show()
